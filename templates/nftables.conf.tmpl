@@ -1,0 +1,64 @@
+#!/usr/sbin/nft -f
+# NanoPi Bypass Router Kit - Clean nftables TPROXY rules
+# Strictly NO Docker / uses scoped table recreate so Tailscale nft tables stay intact
+
+table inet mihomo
+delete table inet mihomo
+
+table inet mihomo {
+    set reserved_ip {
+        type ipv4_addr
+        flags interval
+        elements = {
+            0.0.0.0/8,
+            10.0.0.0/8,
+            100.64.0.0/10,     # Tailscale CGNAT (mandatory bypass)
+            127.0.0.0/8,
+            169.254.0.0/16,
+            172.16.0.0/12,
+            192.168.0.0/16,    # Private LAN ranges (mandatory bypass)
+            224.0.0.0/4,       # Multicast (mandatory bypass)
+            240.0.0.0/4        # Covers 240.0.0.0 - 255.255.255.255
+        }
+    }
+
+    chain input {
+        type filter hook input priority filter; policy accept;
+        # Restrict Mihomo dashboard / controller & proxy ports to loopback, LAN, and Tailscale
+        tcp dport { 9090, 7890, 7893 } ip saddr != { 127.0.0.0/8, __LAN_SUBNET__, 100.64.0.0/10 } drop
+        udp dport { 7893 } ip saddr != { 127.0.0.0/8, __LAN_SUBNET__, 100.64.0.0/10 } drop
+    }
+
+    chain prerouting {
+        type filter hook prerouting priority mangle; policy accept;
+
+        # Bypass Tailscale interface & Mihomo own outbound mark (prevent routing loop)
+        iifname "tailscale0" return
+        meta mark 255 return
+
+        # Bypass local, broadcast, multicast, LAN, Tailscale CGNAT, and reserved addresses
+        fib daddr type { local, broadcast, multicast } return
+        ip daddr __LAN_SUBNET__ return
+        ip daddr 100.64.0.0/10 return
+        ip daddr @reserved_ip return
+
+        # DNS handled directly by Mihomo listening on port 53
+        udp dport 53 return
+        tcp dport 53 return
+
+        # Intercept remaining IPv4 TCP/UDP (including fake-ip 198.18.0.0/16) via TPROXY
+        meta nfproto ipv4 meta l4proto { tcp, udp } tproxy ip to :7893 meta mark set 1 accept
+    }
+
+    chain output {
+        type route hook output priority mangle; policy accept;
+        # Keep host-originated traffic direct (Tailscale, APT, NTP, SSH, Mihomo)
+        return
+    }
+
+    chain postrouting {
+        type nat hook postrouting priority srcnat; policy accept;
+        # NAT Tailscale subnet-routed clients accessing LAN so main router needs no static route
+        iifname "tailscale0" oifname "__LAN_IFACE__" ip daddr __LAN_SUBNET__ masquerade
+    }
+}

@@ -1,0 +1,35 @@
+# Local deployment secrets & runtime state
+deploy.env
+.env
+.env.*
+!.env.example
+!deploy.env.example
+subscription.url
+*.url
+*.key
+*.pub
+*.pem
+*_ed25519*
+config.yaml
+!*.tmpl
+*.prev
+*.bak
+
+# Downloaded images & build artifacts
+images/
+pkgs/
+dist/
+*.img
+*.img.xz
+*.sha256
+*.gz
+*.zip
+*.tar
+*.log
+
+# OS / editor noise
+__pycache__/
+*.pyc
+node_modules/
+.DS_Store
+Thumbs.db
