@@ -2,6 +2,11 @@
 
 All notable changes to **NanoPi-Bypass-Router-Kit** will be documented in this file.
 
+## v1.0.1 (2026-12-24)
+
+### 维护更新
+- **升级 GitHub Actions 至 Node.js 24 原生版本**：将 `.github/workflows/release.yml` 中的 `actions/checkout` 升级至 `@v7`、`actions/setup-node` 升级至 `@v7`（`node-version: '24'`）、`softprops/action-gh-release` 升级至 `@v3`，消除 Node.js 20 弃用警告。
+
 ## v1.0.0 (2026-12-24)
 
 ### 首次正式发布
